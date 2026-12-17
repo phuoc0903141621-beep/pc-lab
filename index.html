@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PC-LAB Web Diagnostics — Kiểm Tra Phần Cứng Trực Tiếp</title>
+  <style>
+    :root {
+      --bg:#0a0e17; --side:#0f1522; --card:#141c2c; --alt:#192338; --inp:#0c121e;
+      --bd:#233049; --bd2:#33476b; --tx:#e6edf7; --mu:#8b9bb4;
+      --cyan:#06b6d4; --blue:#3b82f6; --green:#10b981; --amber:#f59e0b; --red:#f43f5e; --ind:#6366f1;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;background:var(--bg);color:var(--tx);font-family:'Segoe UI',system-ui,sans-serif;font-size:13.5px;line-height:1.45}
+    .tabular,.hud-val,.hud-sub,.metric-box strong,code{font-variant-numeric:tabular-nums}
+    code{background:rgba(6,182,212,.14);color:#67e8f9;padding:2px 6px;border-radius:4px;font-family:Consolas,monospace;font-size:12px}
+
+    .app-shell{display:grid;grid-template-columns:255px 1fr;min-height:100vh}
+    .sidebar{background:var(--side);border-right:1px solid var(--bd);display:flex;flex-direction:column;height:100vh;position:sticky;top:0;z-index:40}
+    .brand{display:flex;align-items:center;gap:10px;padding:14px;border-bottom:1px solid var(--bd)}
+    .brand-logo{width:36px;height:36px;border-radius:8px;background:linear-gradient(135deg,var(--cyan),var(--ind));display:grid;place-items:center;font-weight:800;color:#fff;box-shadow:0 0 14px rgba(6,182,212,.35)}
+    .brand h1{font-size:14.5px;font-weight:700}.brand small{font-size:11px;color:var(--mu);display:block}
+    .dl-box{padding:10px 12px;border-bottom:1px solid var(--bd)}
+    .dl-btn{width:100%;justify-content:center;text-decoration:none}
+    .dev-bar{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--mu)}
+    .seg{display:flex;background:var(--inp);border:1px solid var(--bd);border-radius:6px;padding:2px}
+    .seg button{background:none;border:none;color:var(--mu);padding:3px 7px;font-size:11px;border-radius:4px;cursor:pointer}
+    .seg button.active{background:var(--cyan);color:#041219;font-weight:700}
+
+    .nav-menu{flex:1;overflow-y:auto;padding:8px}
+    .nav-menu::-webkit-scrollbar{width:5px}.nav-menu::-webkit-scrollbar-thumb{background:var(--bd);border-radius:4px}
+    .nav-grp{font-size:10px;font-weight:700;color:var(--mu);padding:9px 8px 4px;letter-spacing:.6px}
+    .nav-item{width:100%;display:flex;align-items:center;gap:8px;padding:8px 9px;border:1px solid transparent;background:none;color:var(--tx);border-radius:7px;cursor:pointer;text-align:left;font-size:12.5px;margin-bottom:2px}
+    .nav-item:hover{background:rgba(255,255,255,.04)}
+    .nav-item.active{background:linear-gradient(90deg,rgba(6,182,212,.16),rgba(59,130,246,.08));border-color:rgba(6,182,212,.45);color:#fff;font-weight:600}
+    .nav-lbl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .badge{font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px}
+    .badge.untested{background:rgba(139,155,180,.12);color:var(--mu)}
+    .badge.neutral{background:rgba(6,182,212,.15);color:var(--cyan)}
+    .badge.pass{background:rgba(16,185,129,.2);color:#34d399}
+    .badge.warn{background:rgba(245,158,11,.2);color:#fbbf24}
+    .badge.fail{background:rgba(244,63,94,.22);color:#fb7185}
+    .side-foot{padding:10px 12px;border-top:1px solid var(--bd);background:rgba(10,14,23,.6)}
+    .track{height:6px;background:var(--inp);border-radius:99px;overflow:hidden;border:1px solid var(--bd);margin-top:5px}
+    .fill{height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .25s}
+
+    .main-area{display:flex;flex-direction:column;min-width:0}
+    .top-header{display:grid;grid-template-columns:1fr minmax(390px,490px);gap:14px;padding:12px 18px;background:rgba(15,21,34,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:30;align-items:start}
+    .head-left{display:flex;flex-direction:column;gap:6px}
+    .crumb{font-size:10.5px;color:var(--cyan);font-weight:700;display:flex;align-items:center;gap:8px}
+    .pill{background:rgba(99,102,241,.22);color:#a5b4fc;padding:1px 7px;border-radius:99px;font-size:10px}
+    .head-left h2{font-size:17.5px;color:#fff}
+    .quick-ctrl{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+    .stress-pill{display:inline-flex;align-items:center;gap:8px;background:rgba(244,63,94,.16);border:1px solid rgba(244,63,94,.5);color:#fda4af;padding:4px 9px;border-radius:7px;font-size:12px;width:fit-content}
+
+    /* BẢNG THÔNG TIN PHẦN CỨNG GÓC TRÊN BÊN PHẢI */
+    .hud{background:linear-gradient(145deg,#131c2e,#0f1625);border:1px solid var(--bd2);border-radius:10px;padding:9px 11px;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+    .hud-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;padding-bottom:5px;border-bottom:1px solid rgba(255,255,255,.06);font-size:11px}
+    .dot-live{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);display:inline-block}
+    .hud-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+    .hud-cell{background:rgba(10,14,23,.7);border:1px solid var(--bd);border-radius:6px;padding:5px 8px;min-width:0}
+    .hud-c-hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+    .hud-lbl{font-size:9.5px;font-weight:700;color:var(--mu)}
+    .hud-val{font-size:11.5px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .hud-sub{display:flex;justify-content:space-between;font-size:10px;color:var(--mu);margin-top:2px}
+    .hud-wide{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:5px 8px}
+    .hud-wi{display:flex;flex-direction:column;align-items:center;font-size:10.5px}
+    .hud-div{width:1px;height:20px;background:var(--bd)}
+
+    .workspace{padding:18px;flex:1}
+    .tab-panel{display:none}.tab-panel.active{display:block}
+    .toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+    .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px}
+    .card-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;padding-bottom:7px;border-bottom:1px solid rgba(255,255,255,.06)}
+    .card-hd h3,.card-hd h4{font-size:14.5px;color:#fff}
+    .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .specs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+    .mt-8{margin-top:8px}.mt-12{margin-top:12px}.mt-14{margin-top:14px}.mb-10{margin-bottom:10px}
+    .muted{color:var(--mu)}.small{font-size:12px}.hidden{display:none!important}.flex-b{display:flex;justify-content:space-between;align-items:center}
+    .text-good{color:var(--green)}.text-bad{color:var(--red)}
+
+    .btn{border:1px solid transparent;padding:7px 12px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;color:#fff}
+    .btn:disabled{opacity:.45;cursor:not-allowed}
+    .btn-xs{padding:3px 8px;font-size:11px;border-radius:5px}
+    .btn-pri{background:linear-gradient(135deg,var(--cyan),var(--blue))}.btn-sec{background:var(--alt);border-color:var(--bd2)}
+    .btn-warn{background:#d97706}.btn-dan{background:#e11d48}.btn-ghost{background:none;border-color:var(--bd);color:var(--mu)}
+    .btn-pass{background:rgba(16,185,129,.18);border-color:rgba(16,185,129,.5);color:#34d399}
+    .btn-cwarn{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.5);color:#fbbf24}
+    .btn-cfail{background:rgba(244,63,94,.18);border-color:rgba(244,63,94,.5);color:#fb7185}
+    .btn-grp{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+    select,input[type="text"]{width:100%;background:var(--inp);border:1px solid var(--bd);color:var(--tx);padding:7px 9px;border-radius:6px;font-size:12.5px}
+    input[type="range"]{width:100%;accent-color:var(--cyan)}
+    .kv{display:flex;flex-direction:column;gap:5px}
+    .kv>div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed rgba(255,255,255,.06);font-size:12px}
+    .kv>div>span{color:var(--mu)}.kv>div>strong{text-align:right;word-break:break-word;color:#f1f5f9}
+    .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin-top:10px}
+    .metric-box{background:var(--inp);border:1px solid var(--bd);border-radius:7px;padding:8px}
+    .metric-box span{display:block;font-size:10.5px;color:var(--mu)}.metric-box strong{font-size:14px;color:#fff;margin-top:2px;display:block}
+    .log-box{background:#070a11;border:1px solid var(--bd);border-radius:7px;padding:9px;font-family:Consolas,monospace;font-size:11.5px;max-height:160px;overflow-y:auto;color:#a5f3fc}
+    .tbl{width:100%;border-collapse:collapse;font-size:12px}
+    .tbl th,.tbl td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd)}
+    .tbl th{color:var(--mu);background:rgba(0,0,0,.2)}
+    canvas{width:100%;background:#070b13;border:1px solid var(--bd);border-radius:8px;display:block}
+
+    .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+    .tile{background:var(--alt);border:1px solid var(--bd);border-radius:8px;padding:10px;color:var(--tx);text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:3px}
+    .tile:hover{border-color:var(--cyan)}.tile small{color:var(--mu);font-size:11px}
+    .disp-overlay{position:fixed;inset:0;z-index:9999;background:#000}
+    .disp-overlay canvas{width:100vw;height:100vh;border:none;border-radius:0}
+    .disp-hud{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(10,14,23,.88);border:1px solid var(--bd2);border-radius:9px;padding:9px 16px;text-align:center}
+
+    /* BÀN PHÍM CO GIÃN VỪA KHÍT MỌI MÀN HÌNH + NUMPAD CHUẨN */
+    .kb-leds{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .led{font-size:11px;padding:2px 8px;border-radius:5px;background:var(--inp);border:1px solid var(--bd);color:var(--mu)}
+    .led.on{background:rgba(16,185,129,.2);border-color:var(--green);color:#34d399;font-weight:700}
+    .kb-banner{background:var(--inp);border:1px solid var(--bd);border-radius:7px;padding:8px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+    .kb-wrap{display:grid;grid-template-columns:15fr 3fr 4fr;gap:10px;width:100%;align-items:start}
+    .kb-wrap.tkl{grid-template-columns:15fr 3fr}.kb-wrap.tkl .kb-num{display:none}
+    .kb-blk{display:flex;flex-direction:column;gap:4px}
+    .kb-row{display:flex;gap:3px;width:100%}
+    .kb-num-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:34px;gap:3px}
+    .k{height:34px;flex:1;min-width:0;padding:0 2px;border-radius:5px;background:#1a2335;border:1px solid #2c3b59;border-bottom:3px solid #0e1420;color:#cbd5e1;font-size:clamp(9px,0.78vw,11px);font-weight:600;display:flex;align-items:center;justify-content:center;user-select:none;text-align:center;overflow:hidden}
+    .kb-num-grid .k{height:auto}
+    .k-tall{grid-row:span 2}.k-wide2{grid-column:span 2}
+    .k.tested{background:rgba(16,185,129,.22);border-color:var(--green);color:#6ee7b7}
+    .k.active{background:var(--cyan);color:#041016;transform:translateY(2px);box-shadow:0 0 10px rgba(6,182,212,.7)}
+    .k.chatter{border-color:var(--red)!important;box-shadow:0 0 8px var(--red)}
+    .k-gap{flex:0.45}
+    .k-125{flex:1.25}.k-150{flex:1.5}.k-175{flex:1.75}.k-200{flex:2}.k-225{flex:2.25}.k-275{flex:2.75}.k-sp{flex:6.25}
+
+    .m-zone{background:var(--inp);border:1px dashed var(--bd2);border-radius:9px;padding:14px;user-select:none}
+    .m-diag{display:grid;grid-template-columns:1fr 75px 1fr;gap:7px;max-width:340px;margin:0 auto 10px}
+    .m-btn{background:var(--alt);border:1px solid var(--bd2);border-radius:7px;padding:14px 6px;text-align:center;font-size:11.5px;font-weight:600}
+    .m-btn small{display:block;color:var(--mu);margin-top:3px}
+    .m-btn.pressed{background:var(--cyan);color:#041016}.m-btn.tested{border-color:var(--green)}
+    .m-sides{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+
+    .cam-stage{position:relative;background:#05080f;border-radius:8px;overflow:hidden;border:1px solid var(--bd);min-height:260px;display:grid;place-items:center}
+    .cam-stage video{width:100%;max-height:380px}.cam-stage video.mir{transform:scaleX(-1)}
+    .cam-grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(6,182,212,.35) 1px,transparent 1px),linear-gradient(to bottom,rgba(6,182,212,.35) 1px,transparent 1px);background-size:33.33% 33.33%}
+    .bat-hero{display:flex;align-items:center;gap:14px}
+    .bat-box{width:100px;height:42px;border:2px solid var(--bd2);border-radius:7px;padding:3px;position:relative;display:flex;align-items:center;justify-content:center}
+    .bat-fill{position:absolute;left:3px;top:3px;bottom:3px;background:linear-gradient(90deg,var(--green),var(--cyan));border-radius:4px}
+    .bat-box span{position:relative;z-index:2;font-weight:800}
+    .gp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(65px,1fr));gap:5px;margin-top:8px}
+    .gp-b{background:var(--inp);border:1px solid var(--bd);border-radius:5px;padding:5px;text-align:center;font-size:11px}
+    .gp-b.active{background:var(--green);color:#04130d;font-weight:700}
+    .mob-btn{display:none}
+    @media(max-width:1100px){.top-header,.grid-2{grid-template-columns:1fr}}
+    @media(max-width:900px){.kb-wrap{grid-template-columns:1fr}}
+    @media(max-width:850px){.app-shell{grid-template-columns:1fr}.sidebar{position:fixed;left:-265px;width:255px;transition:left .2s}.sidebar.open{left:0}.mob-btn{display:inline-flex}}
+    @media print{body{background:#fff;color:#000}.sidebar,.top-header,.no-print{display:none!important}.app-shell{display:block}.card{border:1px solid #ccc;background:#fff;color:#000}}
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- CỘT TRÁI: CHỌN PHẦN CỨNG TEST -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">PC</div>
+      <div><h1>PC-LAB WEB</h1><small>Chạy trực tiếp trên trình duyệt</small></div>
+    </div>
+
+    <!-- NÚT DOWNLOAD APP.ZIP -->
+    <div class="dl-box">
+      <a href="./app.zip" download="app.zip" class="btn btn-pri dl-btn" id="btn-dl-app">⬇ Tải app.zip</a>
+    </div>
+
+    <div class="dev-bar">
+      <span>Thiết bị:</span>
+      <div class="seg" id="dev-seg">
+        <button data-t="auto" class="active">Auto</button>
+        <button data-t="laptop">Laptop</button>
+        <button data-t="desktop">Desktop</button>
+      </div>
+    </div>
+
+    <nav class="nav-menu">
+      <div class="nav-grp">PHẦN CỨNG HỆ THỐNG</div>
+      <button class="nav-item active" data-tab="overview"><span>🖥️</span><span class="nav-lbl">Tổng quan hệ thống</span><span class="badge neutral">INFO</span></button>
+      <button class="nav-item" data-tab="cpu"><span>⚙️</span><span class="nav-lbl">CPU (Vi xử lý)</span><span class="badge untested" id="b-cpu">—</span></button>
+      <button class="nav-item" data-tab="ram"><span>🧬</span><span class="nav-lbl">RAM (Bộ nhớ)</span><span class="badge untested" id="b-ram">—</span></button>
+      <button class="nav-item" data-tab="storage"><span>💾</span><span class="nav-lbl">Ổ cứng (I/O Speed)</span><span class="badge untested" id="b-storage">—</span></button>
+      <button class="nav-item" data-tab="gpu"><span>🎮</span><span class="nav-lbl">GPU &amp; Đồ họa 3D</span><span class="badge untested" id="b-gpu">—</span></button>
+
+      <div class="nav-grp">NGOẠI VI &amp; HIỂN THỊ</div>
+      <button class="nav-item" data-tab="display"><span>🖵</span><span class="nav-lbl">Màn hình (LCD/Touch)</span><span class="badge untested" id="b-display">—</span></button>
+      <button class="nav-item" data-tab="keyboard"><span>⌨️</span><span class="nav-lbl">Bàn phím (104 + Số)</span><span class="badge untested" id="b-keyboard">—</span></button>
+      <button class="nav-item" data-tab="mouse"><span>🖱️</span><span class="nav-lbl">Chuột &amp; Touchpad</span><span class="badge untested" id="b-mouse">—</span></button>
+      <button class="nav-item" data-tab="sound"><span>🔊</span><span class="nav-lbl">Âm thanh (Loa &amp; Mic)</span><span class="badge untested" id="b-sound">—</span></button>
+      <button class="nav-item" data-tab="webcam"><span>📷</span><span class="nav-lbl">Webcam (Camera)</span><span class="badge untested" id="b-webcam">—</span></button>
+
+      <div class="nav-grp">NGUỒN, KẾT NỐI &amp; BÁO CÁO</div>
+      <button class="nav-item" data-tab="battery"><span>🔋</span><span class="nav-lbl">Pin &amp; Nguồn</span><span class="badge untested" id="b-battery">—</span></button>
+      <button class="nav-item" data-tab="peripherals"><span>🌐</span><span class="nav-lbl">Mạng, USB &amp; Gamepad</span><span class="badge untested" id="b-peripherals">—</span></button>
+      <button class="nav-item" data-tab="report"><span>📋</span><span class="nav-lbl">Báo cáo tổng hợp</span><span class="badge neutral">PDF</span></button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="flex-b small"><span>Tiến độ test</span><strong id="prog-txt">0 / 11</strong></div>
+      <div class="track"><div class="fill" id="prog-bar" style="width:0%"></div></div>
+    </div>
+  </aside>
+
+  <!-- KHU VỰC CHÍNH -->
+  <div class="main-area">
+    <header class="top-header">
+      <div class="head-left">
+        <button class="btn btn-xs btn-sec mob-btn" id="btn-mob-menu">☰ Menu</button>
+        <div class="crumb">PC-LAB WEB DIAGNOSTICS <span class="pill" id="dev-pill">Auto</span></div>
+        <h2 id="mod-title">Tổng quan Thông số Phần cứng (Trình duyệt)</h2>
+        <div class="quick-ctrl" id="quick-ctrl">
+          <span class="small muted">Đánh giá:</span>
+          <button class="btn btn-xs btn-pass" data-mk="pass">✓ Đạt</button>
+          <button class="btn btn-xs btn-cwarn" data-mk="warn">! Cảnh báo</button>
+          <button class="btn btn-xs btn-cfail" data-mk="fail">✕ Lỗi</button>
+          <button class="btn btn-xs btn-ghost" data-mk="untested">↺ Reset</button>
+        </div>
+        <div class="stress-pill hidden" id="stress-banner">
+          <span id="stress-lbl">Đang chạy Stress</span>
+          <button class="btn btn-xs btn-dan" id="btn-stop-stress">Dừng</button>
+        </div>
+      </div>
+
+      <!-- BẢNG THÔNG TIN PHẦN CỨNG GÓC TRÊN BÊN PHẢI -->
+      <section class="hud">
+        <div class="hud-hd">
+          <div><span class="dot-live"></span> <strong>THÔNG TIN HỆ THỐNG</strong></div>
+          <span class="pill">Web APIs Live</span>
+        </div>
+        <div class="hud-grid">
+          <div class="hud-cell">
+            <div class="hud-c-hd"><span class="hud-lbl">CPU (VI XỬ LÝ)</span><span class="pill" id="h-cpu-arch">--</span></div>
+            <div class="hud-val" id="h-cpu-n">--</div>
+            <div class="hud-sub"><span id="h-cpu-st">Nghỉ</span><span id="h-cpu-mops">0 MOPS</span></div>
+          </div>
+          <div class="hud-cell">
+            <div class="hud-c-hd"><span class="hud-lbl">RAM &amp; JS HEAP</span><span class="pill" id="h-ram-m">--</span></div>
+            <div class="hud-val" id="h-ram-h">--</div>
+            <div class="hud-sub"><span id="h-ram-bw">Chưa test</span><span>64-bit Tab</span></div>
+          </div>
+          <div class="hud-cell">
+            <div class="hud-c-hd"><span class="hud-lbl">GPU ĐỒ HỌA</span><span class="pill" id="h-gpu-api">WebGL</span></div>
+            <div class="hud-val" id="h-gpu-n">--</div>
+            <div class="hud-sub"><span id="h-gpu-tx">Max Tex: --</span><span id="h-gpu-fps">0 FPS</span></div>
+          </div>
+          <div class="hud-cell">
+            <div class="hud-c-hd"><span class="hud-lbl">LƯU TRỮ (QUOTA)</span><span class="pill" id="h-dsk-eng">--</span></div>
+            <div class="hud-val" id="h-dsk-q">--</div>
+            <div class="hud-sub"><span id="h-dsk-spd">Chưa đo tốc độ</span><span></span></div>
+          </div>
+          <div class="hud-cell hud-wide">
+            <div class="hud-wi"><span class="hud-lbl">MÀN HÌNH</span><strong id="h-res">--</strong></div>
+            <div class="hud-div"></div>
+            <div class="hud-wi"><span class="hud-lbl">TẦN SỐ QUÉT</span><strong id="h-hz">-- Hz</strong></div>
+            <div class="hud-div"></div>
+            <div class="hud-wi"><span class="hud-lbl">PIN / NGUỒN</span><strong id="h-bat">--</strong></div>
+            <div class="hud-div"></div>
+            <div class="hud-wi"><span class="hud-lbl">MẠNG</span><strong id="h-net">--</strong></div>
+          </div>
+        </div>
+      </section>
+    </header>
+
+    <main class="workspace">
+      <!-- 1. TỔNG QUAN -->
+      <section class="tab-panel active" id="tab-overview">
+        <div class="toolbar">
+          <div><h3>Thông số Hệ thống đọc trực tiếp từ Trình duyệt</h3><p class="muted small">Hoạt động ngay không cần cài đặt hay chạy file hỗ trợ bên ngoài.</p></div>
+          <div class="btn-grp" style="margin:0">
+            <button class="btn btn-sec" id="btn-copy-specs">📋 Copy Thông số</button>
+            <button class="btn btn-pri" id="btn-rescan">🔄 Quét lại</button>
+          </div>
+        </div>
+        <div class="specs-grid" id="ov-grid"></div>
+      </section>
+
+      <!-- 2. CPU -->
+      <section class="tab-panel" id="tab-cpu">
+        <div class="grid-2">
+          <div class="card"><div class="card-hd"><h3>Thông số CPU</h3><span class="pill" id="cpu-tag">--</span></div><div class="kv" id="cpu-kv"></div></div>
+          <div class="card">
+            <div class="card-hd"><h3>CPU Stress Test &amp; Benchmark (Web Workers)</h3><span class="pill" id="cpu-st">Sẵn sàng</span></div>
+            <label class="small muted">Số luồng (Threads): <strong id="cpu-th-v">4</strong></label>
+            <input type="range" id="cpu-th-s" min="1" max="32" value="4" class="mt-8" />
+            <div class="btn-grp">
+              <button class="btn btn-xs btn-ghost" data-cpup="1">1 Luồng (Single)</button>
+              <button class="btn btn-xs btn-ghost" data-cpup="half">50% Luồng</button>
+              <button class="btn btn-xs btn-ghost" data-cpup="max">100% Full Load</button>
+            </div>
+            <div class="btn-grp mt-12">
+              <button class="btn btn-pri" id="btn-cpu-go">▶ Chạy Stress</button>
+              <button class="btn btn-sec" id="btn-cpu-15">⚡ Benchmark 15s</button>
+              <button class="btn btn-dan hidden" id="btn-cpu-end">■ Dừng</button>
+            </div>
+            <div class="metrics">
+              <div class="metric-box"><span>Hiệu năng</span><strong id="cpu-mops">0 MOPS</strong></div>
+              <div class="metric-box"><span>Điểm Bench</span><strong id="cpu-score">—</strong></div>
+              <div class="metric-box"><span>Thời gian</span><strong id="cpu-time">00:00</strong></div>
+            </div>
+          </div>
+        </div>
+        <div class="card mt-14"><div class="card-hd"><h3>Biểu đồ Hiệu năng CPU theo thời gian (MOPS)</h3></div><canvas id="cpu-chart" height="160"></canvas></div>
+      </section>
+
+      <!-- 3. RAM -->
+      <section class="tab-panel" id="tab-ram">
+        <div class="grid-2">
+          <div class="card"><div class="card-hd"><h3>Thông tin Bộ nhớ (Browser API)</h3></div><div class="kv" id="ram-kv"></div></div>
+          <div class="card">
+            <div class="card-hd"><h3>Kiểm tra Bit-Pattern &amp; Băng thông RAM (3-Pass)</h3><span class="pill" id="ram-st">Chờ</span></div>
+            <select id="ram-mb">
+              <option value="128">128 MB (Nhanh)</option><option value="256">256 MB</option>
+              <option value="512" selected>512 MB (Tiêu chuẩn)</option><option value="1024">1024 MB / 1 GB</option>
+            </select>
+            <div class="btn-grp">
+              <button class="btn btn-pri" id="btn-ram-go">▶ Chạy Test RAM</button>
+              <button class="btn btn-ghost" id="btn-ram-free">🧹 Giải phóng RAM</button>
+            </div>
+            <div class="track mt-12"><div class="fill" id="ram-bar" style="width:0%"></div></div>
+            <div class="metrics">
+              <div class="metric-box"><span>Tốc độ Ghi</span><strong id="ram-w">-- GB/s</strong></div>
+              <div class="metric-box"><span>Tốc độ Đọc</span><strong id="ram-r">-- GB/s</strong></div>
+              <div class="metric-box"><span>Số lỗi Bit</span><strong id="ram-err">0</strong></div>
+              <div class="metric-box"><span>JS Heap</span><strong id="ram-hp">--</strong></div>
+            </div>
+            <div class="log-box mt-12" id="ram-log">Sẵn sàng kiểm tra bộ nhớ...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Ổ CỨNG -->
+      <section class="tab-panel" id="tab-storage">
+        <div class="grid-2">
+          <div class="card"><div class="card-hd"><h3>Thông tin Lưu trữ Trình duyệt</h3></div><div class="kv" id="dsk-kv"></div></div>
+          <div class="card">
+            <div class="card-hd"><h3>Đo Tốc độ Đọc/Ghi (OPFS / IndexedDB)</h3><span class="pill" id="dsk-eng">Auto</span></div>
+            <select id="dsk-mb"><option value="50">50 MB</option><option value="100" selected>100 MB</option><option value="200">200 MB</option></select>
+            <div class="btn-grp"><button class="btn btn-pri" id="btn-dsk-go">▶ Đo Tốc Độ Ổ Cứng</button></div>
+            <div class="metrics">
+              <div class="metric-box"><span>Seq Write</span><strong id="dsk-w">-- MB/s</strong></div>
+              <div class="metric-box"><span>Seq Read</span><strong id="dsk-r">-- MB/s</strong></div>
+              <div class="metric-box"><span>Random 4K</span><strong id="dsk-lat">-- ms</strong></div>
+            </div>
+            <div class="log-box mt-12" id="dsk-log">Nhấn nút để đo tốc độ ghi/đọc trên phân vùng chứa trình duyệt.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. GPU -->
+      <section class="tab-panel" id="tab-gpu">
+        <div class="grid-2">
+          <div class="card"><div class="card-hd"><h3>Thông số GPU (WebGL / WebGPU)</h3></div><div class="kv" id="gpu-kv"></div></div>
+          <div class="card">
+            <div class="card-hd">
+              <h3>WebGL2 3D GPU Stress &amp; FPS</h3>
+              <div class="btn-grp" style="margin:0">
+                <select id="gpu-lvl" style="width:auto"><option value="low">Nhẹ</option><option value="med" selected>Vừa</option><option value="high">Nặng</option><option value="ext">Cực hạn</option></select>
+                <button class="btn btn-pri btn-xs" id="btn-gpu-go">▶ Chạy 3D</button>
+              </div>
+            </div>
+            <canvas id="gpu-cv" width="600" height="290"></canvas>
+            <div class="metrics">
+              <div class="metric-box"><span>FPS</span><strong id="gpu-fps">0</strong></div>
+              <div class="metric-box"><span>Avg FPS</span><strong id="gpu-avg">0</strong></div>
+              <div class="metric-box"><span>1% Low</span><strong id="gpu-low">0</strong></div>
+              <div class="metric-box"><span>Frame Time</span><strong id="gpu-ft">0 ms</strong></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. MÀN HÌNH -->
+      <section class="tab-panel" id="tab-display">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hd"><h3>Thông số Màn hình</h3></div>
+            <div class="kv" id="disp-kv"></div>
+            <div class="metrics">
+              <div class="metric-box"><span>Tần số quét đo được</span><strong id="disp-hz">-- Hz</strong></div>
+              <div class="metric-box"><span>Frame Time</span><strong id="disp-dt">-- ms</strong></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><h3>Test Toàn màn hình (Fullscreen)</h3></div>
+            <div class="tiles">
+              <button class="tile" data-dm="dead"><span>🔴🟢🔵</span><strong>Test Điểm chết</strong><small>Đỏ, Lục, Lam, Trắng, Đen</small></button>
+              <button class="tile" data-dm="bleed"><span>⬛</span><strong>Test Hở sáng (Bleed)</strong><small>Nền đen &amp; xám tối</small></button>
+              <button class="tile" data-dm="grad"><span>🌈</span><strong>Dải màu Gradient</strong><small>Kiểm tra Banding</small></button>
+              <button class="tile" data-dm="cont"><span>🏁</span><strong>Tương phản &amp; Nét chữ</strong><small>Thang xám 1-255</small></button>
+              <button class="tile" data-dm="ufo"><span>🛸</span><strong>Test Bóng mờ (Ghosting)</strong><small>Vật thể chuyển động nhanh</small></button>
+              <button class="tile" data-dm="touch"><span>👆</span><strong>Test Cảm ứng Đa điểm</strong><small>Dành cho màn cảm ứng</small></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. BÀN PHÍM (NHẬN ĐỦ PHÍM SỐ + NUMPAD) -->
+      <section class="tab-panel" id="tab-keyboard">
+        <div class="toolbar">
+          <div>
+            <h3>Kiểm tra Bàn phím Toàn diện (104 Phím + Bàn phím số Numpad)</h3>
+            <p class="muted small">Hỗ trợ cả hàng số trên (1-0), cụm Numpad bên phải (dù NumLock Bật hay Tắt) và khi bật bộ gõ Tiếng Việt.</p>
+          </div>
+          <div class="btn-grp" style="margin:0">
+            <label class="small"><input type="checkbox" id="kb-blk" checked /> Chặn phím tắt web</label>
+            <button class="btn btn-sec btn-xs" id="btn-kb-tkl">Ẩn/Hiện Numpad</button>
+            <button class="btn btn-dan btn-xs" id="btn-kb-rst">↺ Reset</button>
+          </div>
+        </div>
+
+        <div class="kb-banner">
+          <div>Phím vừa bấm: <strong id="kb-big-key" style="color:var(--cyan);font-size:15px">Chưa bấm phím nào</strong> <span id="kb-loc-txt" class="small muted"></span></div>
+          <div class="kb-leds">
+            <span class="led" id="led-num">NumLock</span>
+            <span class="led" id="led-caps">CapsLock</span>
+            <span class="led" id="led-scr">ScrollLock</span>
+          </div>
+        </div>
+
+        <div class="metrics mb-10">
+          <div class="metric-box"><span>Phím đã test</span><strong id="kb-cnt">0 / 104</strong></div>
+          <div class="metric-box"><span>Đang giữ (NKRO)</span><strong id="kb-now">0</strong></div>
+          <div class="metric-box"><span>Max NKRO</span><strong id="kb-max">0</strong></div>
+          <div class="metric-box"><span>Lỗi Double-Tap (&lt;35ms)</span><strong id="kb-chat" class="text-good">0 lỗi</strong></div>
+        </div>
+
+        <div class="card"><div id="kb-stage"></div></div>
+        <div class="log-box mt-12" id="kb-log">Bấm bất kỳ phím nào (kể cả cụm phím số bên phải) để kiểm tra...</div>
+      </section>
+
+      <!-- 8. CHUỘT & TOUCHPAD -->
+      <section class="tab-panel" id="tab-mouse">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hd"><h3>Nút bấm, Con lăn &amp; Double-Click</h3><button class="btn btn-xs btn-ghost" id="btn-m-rst">Reset</button></div>
+            <div class="m-zone" id="m-zone">
+              <div class="m-diag">
+                <div class="m-btn" id="mb-0">Trái<small id="mc-0">0</small></div>
+                <div class="m-btn" id="mb-1">Giữa<small id="mc-1">0</small></div>
+                <div class="m-btn" id="mb-2">Phải<small id="mc-2">0</small></div>
+                <div class="m-sides">
+                  <div class="m-btn" id="mb-4">Forward (B5)<small id="mc-4">0</small></div>
+                  <div class="m-btn" id="mb-3">Back (B4)<small id="mc-3">0</small></div>
+                </div>
+              </div>
+              <p class="small muted" style="text-align:center">Click các nút &amp; cuộn chuột trong khung này</p>
+            </div>
+            <div class="metrics">
+              <div class="metric-box"><span>Cuộn Lên/Xuống</span><strong id="m-scr">↑0 | ↓0</strong></div>
+              <div class="metric-box"><span>Độ trễ 2 Click</span><strong id="m-gap">-- ms</strong></div>
+              <div class="metric-box"><span>Lỗi Double-Click</span><strong id="m-dbl" class="text-good">0</strong></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><h3>Đo Polling Rate (Hz) &amp; Rê Touchpad</h3></div>
+            <div id="m-pad"><canvas id="m-cv" width="480" height="220"></canvas></div>
+            <div class="metrics">
+              <div class="metric-box"><span>Polling Rate Live</span><strong id="m-hz">0 Hz</strong></div>
+              <div class="metric-box"><span>Peak Hz</span><strong id="m-pk">0 Hz</strong></div>
+              <div class="metric-box"><span>Tọa độ</span><strong id="m-xy">0, 0</strong></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. ÂM THANH -->
+      <section class="tab-panel" id="tab-sound">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hd"><h3>Kiểm tra Loa &amp; Tai nghe</h3></div>
+            <select id="sp-out" class="mb-10"><option value="">Loa mặc định</option></select>
+            <label class="small muted">Tần số: <strong id="sp-fq">440 Hz</strong> | Âm lượng: <strong id="sp-vl">40%</strong></label>
+            <input type="range" id="sp-fq-s" min="20" max="20000" value="440" class="mt-8" />
+            <input type="range" id="sp-vl-s" min="1" max="100" value="40" class="mt-8" />
+            <div class="btn-grp mt-12">
+              <button class="btn btn-sec" id="btn-sp-l">◀ Trái (L)</button>
+              <button class="btn btn-sec" id="btn-sp-b">◀▶ Stereo</button>
+              <button class="btn btn-sec" id="btn-sp-r">Phải (R) ▶</button>
+              <button class="btn btn-pri" id="btn-sp-sw">〰 Quét 20Hz-20kHz</button>
+              <button class="btn btn-sec" id="btn-sp-ns">▒ White Noise</button>
+              <button class="btn btn-dan hidden" id="btn-sp-st">■ Tắt</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><h3>Kiểm tra Microphone &amp; Ghi âm</h3></div>
+            <select id="mic-in" class="mb-10"><option value="">Micro mặc định</option></select>
+            <div class="btn-grp">
+              <button class="btn btn-pri" id="btn-mic-go">🎙 Bật Micro</button>
+              <button class="btn btn-warn hidden" id="btn-mic-rec">● Ghi âm 5s &amp; Nghe lại</button>
+              <button class="btn btn-dan hidden" id="btn-mic-st">■ Tắt</button>
+            </div>
+            <div class="flex-b small mt-12"><span>Âm lượng (dBFS):</span><strong id="mic-db">-- dB</strong></div>
+            <div class="track"><div class="fill" id="mic-bar" style="width:0%"></div></div>
+            <canvas id="mic-cv" class="mt-12" height="140"></canvas>
+            <audio id="mic-play" controls class="mt-8 hidden" style="width:100%"></audio>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10. WEBCAM -->
+      <section class="tab-panel" id="tab-webcam">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hd"><h3>Điều khiển Webcam</h3></div>
+            <select id="cam-sel"></select>
+            <select id="cam-res" class="mt-8"><option value="1080">1080p (Full HD)</option><option value="720" selected>720p (HD)</option><option value="480">480p</option></select>
+            <div class="btn-grp">
+              <button class="btn btn-pri" id="btn-cam-go">▶ Bật Webcam</button>
+              <button class="btn btn-sec hidden" id="btn-cam-sn">📸 Chụp ảnh</button>
+              <button class="btn btn-dan hidden" id="btn-cam-st">■ Tắt</button>
+            </div>
+            <div class="mt-8 small">
+              <label><input type="checkbox" id="cam-mir" checked /> Lật gương</label>
+              <label style="margin-left:10px"><input type="checkbox" id="cam-grd" /> Lưới 1/3</label>
+            </div>
+            <div class="kv mt-12" id="cam-kv"><div><span>Trạng thái</span><strong>Chưa bật</strong></div></div>
+          </div>
+          <div class="card">
+            <div class="cam-stage"><video id="cam-vid" autoplay playsinline muted></video><div class="cam-grid hidden" id="cam-grid"></div><span id="cam-ph" class="muted">Nhấn Bật Webcam</span></div>
+            <div id="cam-sn-box" class="hidden mt-8"><a id="cam-dl" class="btn btn-xs btn-pri" download="webcam.png">⬇ Tải ảnh</a><canvas id="cam-sn-cv" class="mt-8"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 11. PIN & NGUỒN -->
+      <section class="tab-panel" id="tab-battery">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hd"><h3>Tình trạng Pin &amp; Nguồn</h3></div>
+            <div class="bat-hero">
+              <div class="bat-box"><div class="bat-fill" id="bat-fill" style="width:0%"></div><span id="bat-pct">--%</span></div>
+              <div><strong id="bat-ttl">Đang đọc...</strong><p class="small muted" id="bat-sub">--</p></div>
+            </div>
+            <div class="kv mt-12" id="bat-kv"></div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><h3>Biểu đồ % Pin theo thời gian</h3></div>
+            <canvas id="bat-cv" height="175"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- 12. MẠNG, USB & GAMEPAD -->
+      <section class="tab-panel" id="tab-peripherals">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hd"><h3>Mạng, Ping &amp; Tốc độ</h3><button class="btn btn-xs btn-pri" id="btn-net-go">▶ Test Ping &amp; Speed</button></div>
+            <div class="metrics">
+              <div class="metric-box"><span>Trạng thái</span><strong id="net-on">--</strong></div>
+              <div class="metric-box"><span>Ping</span><strong id="net-pg">-- ms</strong></div>
+              <div class="metric-box"><span>Jitter</span><strong id="net-jt">-- ms</strong></div>
+              <div class="metric-box"><span>Download</span><strong id="net-dl">-- Mbps</strong></div>
+            </div>
+            <div class="kv mt-12" id="net-kv"></div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><h3>Tay cầm (Gamepad) &amp; Stick Drift</h3><span class="pill" id="gp-tag">Chưa cắm</span></div>
+            <div style="display:flex;justify-content:space-around;margin:8px 0">
+              <div style="text-align:center"><canvas id="gp-l" width="120" height="120" style="width:120px;height:120px;border-radius:50%"></canvas><small id="gp-lv">L: 0,0</small></div>
+              <div style="text-align:center"><canvas id="gp-r" width="120" height="120" style="width:120px;height:120px;border-radius:50%"></canvas><small id="gp-rv">R: 0,0</small></div>
+            </div>
+            <div class="gp-grid" id="gp-btns"></div>
+          </div>
+        </div>
+        <div class="card mt-14">
+          <div class="card-hd"><h3>Quét Bluetooth / WebUSB</h3>
+            <div class="btn-grp" style="margin:0"><button class="btn btn-xs btn-sec" id="btn-bt">📶 Bluetooth</button><button class="btn btn-xs btn-sec" id="btn-usb">🔌 WebUSB</button></div>
+          </div>
+          <div class="log-box" id="usb-log">Nhấn nút để kiểm tra ghép nối thiết bị Bluetooth hoặc WebUSB...</div>
+        </div>
+      </section>
+
+      <!-- 13. BÁO CÁO -->
+      <section class="tab-panel" id="tab-report">
+        <div class="toolbar no-print">
+          <div><h3>Biên bản Kiểm tra Phần cứng</h3></div>
+          <div class="btn-grp" style="margin:0">
+            <button class="btn btn-sec" id="btn-rep-json">⬇ Xuất JSON</button>
+            <button class="btn btn-pri" id="btn-rep-prt">🖨 In / Lưu PDF</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="flex-b mb-10"><strong>PHIẾU KIỂM TRA PHẦN CỨNG PC-LAB</strong><span class="small muted" id="rep-dt">--</span></div>
+          <div class="grid-2 no-print mb-10">
+            <input type="text" id="rep-tech" placeholder="Tên kỹ thuật viên..." />
+            <input type="text" id="rep-note" placeholder="Ghi chú Serial / Tình trạng máy..." />
+          </div>
+          <div id="rep-tbl"></div>
+          <div id="rep-specs" class="kv mt-12"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- OVERLAY TEST MÀN HÌNH -->
+<div class="disp-overlay hidden" id="disp-ov">
+  <canvas id="disp-cv"></canvas>
+  <div class="disp-hud">
+    <strong id="disp-ttl">Test Màn hình</strong>
+    <div class="small" id="disp-hnt">Click hoặc bấm Space để đổi màu — ESC để thoát</div>
+    <div id="disp-ufo-ctrl" class="hidden mt-8"><input type="range" id="ufo-spd" min="200" max="2000" value="960" style="width:180px" /></div>
+    <button class="btn btn-xs btn-dan mt-8" id="btn-disp-ex">✕ Thoát (ESC)</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const S = {
+    b:{}, bat:null, dev:'auto', tab:'overview', liveHz:60,
+    st:{cpu:'untested',ram:'untested',storage:'untested',gpu:'untested',display:'untested',keyboard:'untested',mouse:'untested',sound:'untested',webcam:'untested',battery:'untested',peripherals:'untested'},
+    hist:{mops:[],bat:[]}, workers:[], cpuRun:false, gpuRun:false, ramBuf:null, ramRun:false, cam:null, mic:null, actx:null, oscs:[]
+  };
+  const TITLES = {overview:'Tổng quan Thông số Phần cứng (Trình duyệt)',cpu:'CPU (Vi xử lý)',ram:'RAM (Bộ nhớ)',storage:'Ổ cứng (Tốc độ I/O)',gpu:'GPU & Đồ họa 3D',display:'Màn hình LCD / Cảm ứng',keyboard:'Bàn phím (104 Phím + Phím số)',mouse:'Chuột & Touchpad',sound:'Âm thanh (Loa & Mic)',webcam:'Webcam',battery:'Pin & Nguồn',peripherals:'Mạng, Gamepad & USB',report:'Báo cáo Tổng hợp'};
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const fmtB = b => { if(!b||isNaN(b))return'--'; const u=['B','KB','MB','GB','TB']; let i=0,v=+b; while(v>=1024&&i<4){v/=1024;i++} return `${v.toFixed(v>=100?0:1)} ${u[i]}`; };
+  const kv = rows => rows.map(([k,v])=>`<div><span>${esc(k)}</span><strong>${esc(v??'--')}</strong></div>`).join('');
+
+  async function init() {
+    loadSt(); bindNav();
+    await readBrowser();
+    if('getBattery' in navigator) navigator.getBattery().then(b=>{S.bat=b; b.onlevelchange=b.onchargingchange=()=>{updHud();renderBat();}; renderBat();}).catch(()=>{});
+    initCpu(); initRam(); initStorage(); initGpu(); initDisp(); initKb(); initMouse(); initSound(); initCam(); initPeriph(); initRep();
+    renderAll();
+    startHzProbe();
+    setInterval(()=>{ updHud(); if(S.tab==='battery'){ const p=S.bat?Math.round(S.bat.level*100):null; if(p!=null){S.hist.bat.push(p);if(S.hist.bat.length>50)S.hist.bat.shift();} renderBat(); } }, 2000);
+  }
+
+  function bindNav(){
+    document.querySelectorAll('.nav-item').forEach(b=>b.onclick=()=>{
+      S.tab=b.dataset.tab;
+      document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x===b));
+      document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id===`tab-${S.tab}`));
+      $('mod-title').textContent=TITLES[S.tab]||S.tab;
+      $('quick-ctrl').style.visibility=S.st.hasOwnProperty(S.tab)?'visible':'hidden';
+      $('sidebar').classList.remove('open');
+      if(S.tab==='report') renderRep();
+    });
+    $('btn-mob-menu').onclick=()=>$('sidebar').classList.toggle('open');
+    document.querySelectorAll('#quick-ctrl button').forEach(b=>b.onclick=()=>{ if(S.st.hasOwnProperty(S.tab)){ S.st[S.tab]=b.dataset.mk; localStorage.setItem('pclab_web_st',JSON.stringify(S.st)); updBadges(); }});
+    document.querySelectorAll('#dev-seg button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('#dev-seg button').forEach(x=>x.classList.remove('active')); b.classList.add('active'); S.dev=b.dataset.t; $('dev-pill').textContent=devType(); });
+    $('btn-stop-stress').onclick=()=>{ stopCpu(); stopGpu(); };
+  }
+
+  function loadSt(){ try{Object.assign(S.st,JSON.parse(localStorage.getItem('pclab_web_st')||'{}'))}catch{} updBadges(); }
+  function updBadges(){
+    const m={untested:'—',pass:'ĐẠT',warn:'CẢNH BÁO',fail:'LỖI'}; let n=0, ks=Object.keys(S.st);
+    ks.forEach(k=>{ const v=S.st[k]; if(v!=='untested')n++; const e=$(`b-${k}`); if(e){e.className=`badge ${v}`;e.textContent=m[v];} });
+    $('prog-txt').textContent=`${n} / ${ks.length}`; $('prog-bar').style.width=`${Math.round(n/ks.length*100)}%`;
+  }
+  function devType(){
+    if(S.dev!=='auto') return S.dev==='laptop'?'Laptop':'Desktop PC';
+    if(S.b.tp>0 || (S.bat && (S.bat.level<1 || S.bat.chargingTime>0))) return 'Laptop';
+    return 'Desktop / Laptop';
+  }
+
+  async function readBrowser(){
+    const b={th:navigator.hardwareConcurrency||'?',mem:navigator.deviceMemory||null,plat:navigator.platform||'Windows',arch:'x64',bit:'64',w:screen.width,h:screen.height,dpr:devicePixelRatio||1,cd:screen.colorDepth,hdr:matchMedia('(dynamic-range:high)').matches,p3:matchMedia('(color-gamut:p3)').matches,tp:navigator.maxTouchPoints||0,gpu:'--',vendor:'--',gl:'--',tex:'--',webgpu:null};
+    if(navigator.userAgentData?.getHighEntropyValues){
+      try{const u=await navigator.userAgentData.getHighEntropyValues(['architecture','bitness','platformVersion']);b.arch=u.architecture||b.arch;b.bit=u.bitness||b.bit;b.winVer=u.platformVersion;}catch{}
+    }
+    try{
+      const gl=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');
+      if(gl){b.gl=gl instanceof WebGL2RenderingContext?'WebGL 2.0':'WebGL 1.0'; b.tex=gl.getParameter(gl.MAX_TEXTURE_SIZE); const d=gl.getExtension('WEBGL_debug_renderer_info'); b.vendor=d?gl.getParameter(d.UNMASKED_VENDOR_WEBGL):'--'; b.gpu=d?gl.getParameter(d.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);}
+    }catch{}
+    try{if(navigator.gpu?.requestAdapter){const a=await navigator.gpu.requestAdapter();if(a?.info)b.webgpu=`${a.info.vendor||''} ${a.info.architecture||''} ${a.info.description||''}`.trim();}}catch{}
+    try{if(navigator.storage?.estimate){const e=await navigator.storage.estimate();b.quota=e.quota;b.used=e.usage;}}catch{}
+    try{if(navigator.mediaDevices?.enumerateDevices)b.devs=await navigator.mediaDevices.enumerateDevices();}catch{}
+    S.b=b;
+  }
+
+  function startHzProbe(){
+    let fts=[]; const step=ts=>{
+      fts.push(ts);
+      if(fts.length>45){
+        const sp=fts[fts.length-1]-fts[0];
+        S.liveHz=((fts.length-1)/sp*1000);
+        $('h-hz').textContent=`${S.liveHz.toFixed(0)} Hz`;
+        if(S.tab==='display'){ $('disp-hz').textContent=`${S.liveHz.toFixed(1)} Hz`; $('disp-dt').textContent=`${(sp/(fts.length-1)).toFixed(2)} ms`; }
+        fts=[ts];
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function updHud(){
+    const b=S.b;
+    $('dev-pill').textContent=devType();
+    $('h-cpu-arch').textContent=`${b.arch} ${b.bit}-bit`;
+    $('h-cpu-n').textContent=`${b.th} Luồng Logic (Threads)`;
+    $('h-cpu-st').textContent=S.cpuRun?'Đang Stress...':'Sẵn sàng';
+    $('h-ram-m').textContent=b.mem?`≥ ${b.mem} GB`:'Web';
+    $('h-ram-h').textContent=performance.memory?`${(performance.memory.usedJSHeapSize/1048576).toFixed(0)} / ${(performance.memory.jsHeapSizeLimit/1048576).toFixed(0)} MB`:'Sẵn sàng';
+    $('h-gpu-api').textContent=b.webgpu?'WebGPU/GL2':b.gl;
+    $('h-gpu-n').textContent=b.gpu;
+    $('h-gpu-tx').textContent=`MaxTex: ${b.tex}px`;
+    $('h-dsk-q').textContent=b.quota?`Trống/Quota: ${fmtB(b.quota)}`:'Hỗ trợ I/O';
+    $('h-res').textContent=`${Math.round(b.w*b.dpr)}×${Math.round(b.h*b.dpr)}`;
+    $('h-bat').textContent=S.bat?`${Math.round(S.bat.level*100)}% ${S.bat.charging?'⚡':''}`:'AC / N/A';
+    $('h-net').textContent=navigator.onLine?(navigator.connection?.rtt?`Online (${navigator.connection.rtt}ms)`:'Online ✓'):'Offline ✕';
+  }
+
+  function renderAll(){
+    updHud();
+    const b=S.b, cams=(b.devs||[]).filter(d=>d.kind==='videoinput').length, mics=(b.devs||[]).filter(d=>d.kind==='audioinput').length;
+    $('ov-grid').innerHTML=`
+      <div class="card"><div class="card-hd"><h3>⚙️ CPU &amp; Hệ điều hành</h3></div><div class="kv">${kv([['Nền tảng',`${b.plat} ${b.winVer||''}`],['Số luồng logic',`${b.th} Threads`],['Kiến trúc',`${b.arch} (${b.bit}-bit)`]])}</div></div>
+      <div class="card"><div class="card-hd"><h3>🧬 Bộ nhớ &amp; Lưu trữ</h3></div><div class="kv">${kv([['RAM ước lượng (Web)',b.mem?`≥ ${b.mem} GB (API trình duyệt giới hạn mốc 8GB)`:'Không công bố'],['JS Heap hiện tại',performance.memory?`${(performance.memory.usedJSHeapSize/1048576).toFixed(0)} MB`:'N/A'],['Storage Quota',fmtB(b.quota)]])}</div></div>
+      <div class="card"><div class="card-hd"><h3>🎮 Card Đồ họa (GPU)</h3></div><div class="kv">${kv([['GPU Renderer',b.gpu],['Nhà sản xuất',b.vendor],['API Đồ họa',`${b.gl} ${b.webgpu?'• '+b.webgpu:''}`],['Max Texture',`${b.tex} px`]])}</div></div>
+      <div class="card"><div class="card-hd"><h3>🖵 Màn hình, Pin &amp; Thiết bị</h3></div><div class="kv">${kv([['Độ phân giải gốc',`${Math.round(b.w*b.dpr)}×${Math.round(b.h*b.dpr)} (Scale ${Math.round(b.dpr*100)}%)`],['Màu / HDR / P3',`${b.cd}-bit • HDR:${b.hdr?'Có':'Không'} • P3:${b.p3?'Có':'Không'}`],['Cảm ứng',b.tp>0?`${b.tp} điểm chạm`:'Không'],['Pin / Camera / Mic',`${S.bat?Math.round(S.bat.level*100)+'%':'AC'} • ${cams} Cam • ${mics} Mic`]])}</div></div>`;
+
+    $('btn-rescan').onclick=async()=>{await readBrowser();renderAll();};
+    $('btn-copy-specs').onclick=()=>navigator.clipboard.writeText($('ov-grid').innerText).then(()=>alert('Đã copy thông số!'));
+    $('cpu-tag').textContent=`${b.th} Luồng`;
+    $('cpu-kv').innerHTML=kv([['Số luồng (Threads)',b.th],['Kiến trúc',`${b.arch} (${b.bit}-bit)`],['Nền tảng',b.plat]]);
+    $('ram-kv').innerHTML=kv([['RAM (deviceMemory)',b.mem?`≥ ${b.mem} GB`:'Không hỗ trợ'],['Giới hạn Heap Tab',performance.memory?`${(performance.memory.jsHeapSizeLimit/1048576).toFixed(0)} MB`:'N/A']]);
+    $('dsk-kv').innerHTML=kv([['Quota lưu trữ Web',fmtB(b.quota)],['Đang sử dụng',fmtB(b.used)],['Engine hỗ trợ',navigator.storage?.getDirectory?'OPFS / IndexedDB':'IndexedDB']]);
+    $('gpu-kv').innerHTML=kv([['Renderer',b.gpu],['Vendor',b.vendor],['WebGL / WebGPU',`${b.gl} ${b.webgpu?'• WebGPU OK':''}`],['Max Texture',`${b.tex} px`]]);
+    $('disp-kv').innerHTML=kv([['Độ phân giải gốc',`${Math.round(b.w*b.dpr)} × ${Math.round(b.h*b.dpr)} px`],['Scale Windows',`${Math.round(b.dpr*100)}%`],['Màu / HDR / P3',`${b.cd}-bit • HDR:${b.hdr?'Có':'Không'} • P3:${b.p3?'Có':'Không'}`],['Cảm ứng',b.tp>0?`${b.tp} điểm`:'Không']]);
+    renderBat(); renderPeriphData();
+  }
+
+  /* CPU STRESS */
+  let cInt=null, cTo=null, cOps=[];
+  function initCpu(){
+    const th=navigator.hardwareConcurrency||4, sl=$('cpu-th-s'); sl.max=Math.max(th*2,16); sl.value=th; $('cpu-th-v').textContent=th;
+    sl.oninput=()=>$('cpu-th-v').textContent=sl.value;
+    document.querySelectorAll('[data-cpup]').forEach(b=>b.onclick=()=>{const p=b.dataset.cpup, v=p==='1'?1:p==='half'?Math.max(1,th>>1):th; sl.value=v; $('cpu-th-v').textContent=v;});
+    $('btn-cpu-go').onclick=()=>startCpu(false); $('btn-cpu-15').onclick=()=>startCpu(true); $('btn-cpu-end').onclick=stopCpu;
+  }
+  function startCpu(b15){
+    stopCpu(); const n=+$('cpu-th-s').value||4;
+    const url=URL.createObjectURL(new Blob([`let r=1;onmessage=e=>{if(e.data==='s')r=0};function f(){let o=0,x=1.1,t=performance.now();while(performance.now()-t<250){for(let i=0;i<35000;i++){x=Math.sin(x)*Math.cos(x)+Math.sqrt(Math.abs(x)+1);o++}}postMessage(o);if(r)setTimeout(f,0)}f()`],{type:'application/javascript'}));
+    cOps=new Array(n).fill(0);
+    for(let i=0;i<n;i++){const w=new Worker(url); w.onmessage=e=>cOps[i]=e.data*4; S.workers.push(w);}
+    URL.revokeObjectURL(url); S.cpuRun=true; const t0=Date.now(); let acc=0,tk=0;
+    $('cpu-st').textContent=b15?'Benchmark 15s...':`Stress ${n} luồng`;
+    $('btn-cpu-go').classList.add('hidden'); $('btn-cpu-15').classList.add('hidden'); $('btn-cpu-end').classList.remove('hidden'); updStress();
+    cInt=setInterval(()=>{
+      const mops=cOps.reduce((a,b)=>a+b,0)/1e6; acc+=mops; tk++;
+      $('cpu-mops').textContent=`${mops.toFixed(1)} MOPS`; $('h-cpu-mops').textContent=`${mops.toFixed(1)} MOPS`;
+      S.hist.mops.push(mops); if(S.hist.mops.length>50)S.hist.mops.shift();
+      drawChart($('cpu-chart'),[{d:S.hist.mops,c:'#06b6d4'}],Math.max(50,Math.ceil(Math.max(...S.hist.mops,10)*1.2)));
+      const s=Math.floor((Date.now()-t0)/1000); $('cpu-time').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+      if(b15) $('cpu-score').textContent=`${Math.round(acc/tk*100)} pts`;
+    },1000);
+    if(b15) cTo=setTimeout(()=>{stopCpu();$('cpu-st').textContent='Xong: '+$('cpu-score').textContent;},15000);
+  }
+  function stopCpu(){ S.workers.forEach(w=>w.terminate()); S.workers=[]; S.cpuRun=false; clearInterval(cInt); clearTimeout(cTo); $('cpu-st').textContent='Đã dừng'; $('btn-cpu-go').classList.remove('hidden'); $('btn-cpu-15').classList.remove('hidden'); $('btn-cpu-end').classList.add('hidden'); updStress(); updHud(); }
+  function updStress(){ const a=[]; if(S.cpuRun)a.push('CPU'); if(S.gpuRun)a.push('GPU'); $('stress-banner').classList.toggle('hidden',!a.length); $('stress-lbl').textContent=`Đang Stress: ${a.join(' + ')}`; }
+
+  /* RAM TEST */
+  function initRam(){
+    $('btn-ram-free').onclick=()=>{S.ramBuf=null;$('ram-log').textContent='Đã giải phóng bộ nhớ.';updHud();};
+    $('btn-ram-go').onclick=async()=>{
+      if(S.ramRun)return; S.ramRun=true; const mb=+$('ram-mb').value, log=$('ram-log'); S.ramBuf=[];
+      log.innerHTML=`Cấp phát ${mb} MB...<br>`; $('ram-st').textContent='Đang chạy';
+      try{for(let i=0;i<mb/64;i++){S.ramBuf.push(new Uint32Array(16*1024*1024));await new Promise(r=>setTimeout(r,10));}}catch(e){log.innerHTML+=`Giới hạn tab: ${S.ramBuf.length*64} MB<br>`;}
+      const pats=[i=>(i&1)?0x55555555:0xAAAAAAAA, i=>(i^0xFFFFFFFF)>>>0, i=>((i*1664525+1013904223)>>>0)];
+      let err=0,wb=0,wt=0,rb=0,rt=0;
+      for(let p=0;p<3;p++){
+        const tw=performance.now(); for(const b of S.ramBuf){for(let i=0;i<b.length;i++)b[i]=pats[p](i); wb+=b.byteLength;} wt+=performance.now()-tw;
+        const tr=performance.now(); for(const b of S.ramBuf){for(let i=0;i<b.length;i++)if(b[i]!==pats[p](i))err++; rb+=b.byteLength;} rt+=performance.now()-tr;
+        const ws=((wb/1e9)/(wt/1000)).toFixed(2), rs=((rb/1e9)/(rt/1000)).toFixed(2);
+        $('ram-bar').style.width=`${Math.round((p+1)/3*100)}%`; $('ram-w').textContent=`${ws} GB/s`; $('ram-r').textContent=`${rs} GB/s`; $('ram-err').textContent=err;
+        $('h-ram-bw').textContent=`W:${ws} R:${rs} GB/s`;
+        if(performance.memory)$('ram-hp').textContent=`${(performance.memory.usedJSHeapSize/1048576).toFixed(0)} MB`;
+        await new Promise(r=>setTimeout(r,15));
+      }
+      log.innerHTML+=err===0?'<strong class="text-good">✓ 0 lỗi bit! RAM ổn định.</strong>':`<strong class="text-bad">✕ ${err} lỗi bit!</strong>`;
+      $('ram-st').textContent=err===0?'Hoàn tất (0 lỗi)':'Có lỗi'; S.ramRun=false;
+    };
+  }
+
+  /* STORAGE BENCH */
+  function initStorage(){
+    $('btn-dsk-go').onclick=async()=>{
+      const mb=+$('dsk-mb').value, log=$('dsk-log'), chunk=new Uint8Array(1048576);
+      crypto.getRandomValues(chunk.subarray(0,65536)); for(let i=65536;i<chunk.length;i+=65536)chunk.set(chunk.subarray(0,65536),i);
+      let root=null; try{if(navigator.storage?.getDirectory)root=await navigator.storage.getDirectory();}catch{}
+      $('dsk-eng').textContent=$('h-dsk-eng').textContent=root?'OPFS':'IndexedDB'; log.textContent=`Đang đo ${mb} MB...`;
+      try{
+        if(root){
+          const fh=await root.getFileHandle('bench.bin',{create:true}), wr=await fh.createWritable(), tw=performance.now();
+          for(let i=0;i<mb;i++) await wr.write(chunk); await wr.close();
+          const wm=(mb/((performance.now()-tw)/1000)).toFixed(1); $('dsk-w').textContent=`${wm} MB/s`;
+          const f=await fh.getFile(), tr=performance.now(), rd=f.stream().getReader();
+          while(!(await rd.read()).done){}
+          const rm=(mb/((performance.now()-tr)/1000)).toFixed(1); $('dsk-r').textContent=`${rm} MB/s`;
+          const tla=performance.now(); for(let k=0;k<30;k++){const off=Math.floor(Math.random()*Math.max(1,f.size-4096)); await f.slice(off,off+4096).arrayBuffer();}
+          $('dsk-lat').textContent=`${((performance.now()-tla)/30).toFixed(2)} ms`;
+          $('h-dsk-spd').textContent=`W:${wm} R:${rm} MB/s`;
+          await root.removeEntry('bench.bin'); log.textContent='✓ Hoàn tất benchmark OPFS.';
+        } else {
+          const db=await new Promise((res,rej)=>{const r=indexedDB.open('pclab_dsk',1);r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+          const tw=performance.now(); for(let i=0;i<mb;i++)await new Promise(res=>{const tx=db.transaction('c','readwrite');tx.objectStore('c').put(chunk,i);tx.oncomplete=res;});
+          const wm=(mb/((performance.now()-tw)/1000)).toFixed(1); $('dsk-w').textContent=`${wm} MB/s`;
+          const tr=performance.now(); for(let i=0;i<mb;i++)await new Promise(res=>{const tx=db.transaction('c','readonly');tx.objectStore('c').get(i).onsuccess=res;});
+          const rm=(mb/((performance.now()-tr)/1000)).toFixed(1); $('dsk-r').textContent=`${rm} MB/s`;
+          $('dsk-lat').textContent='N/A (IDB)'; $('h-dsk-spd').textContent=`W:${wm} R:${rm} MB/s`;
+          db.close(); indexedDB.deleteDatabase('pclab_dsk'); log.textContent='✓ Hoàn tất qua IndexedDB.';
+        }
+      }catch(e){log.textContent='Lỗi: '+e.message;}
+    };
+  }
+
+  /* GPU 3D STRESS */
+  let gpuId=null;
+  function initGpu(){ $('btn-gpu-go').onclick=()=>S.gpuRun?stopGpu():startGpu(); }
+  function startGpu(){
+    if(S.gpuRun)return; const cv=$('gpu-cv'), gl=cv.getContext('webgl2')||cv.getContext('webgl'); if(!gl)return alert('Không hỗ trợ WebGL');
+    S.gpuRun=true; $('btn-gpu-go').textContent='■ Dừng'; $('btn-gpu-go').classList.replace('btn-pri','btn-dan'); updStress();
+    const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o;}, pr=gl.createProgram();
+    gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0,1);}'));
+    gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,'precision highp float;varying vec2 v;uniform float t,it;void main(){vec2 p=(v-.5)*3.;float a=0.;for(int i=0;i<64;i++){if(float(i)>=it)break;p=vec2(p.x*p.x-p.y*p.y,2.*p.x*p.y)+vec2(sin(t*.7+float(i)*.1),cos(t*.5));a+=exp(-abs(length(p)-1.2)*3.);p=mod(p+2.,4.)-2.;}gl_FragColor=vec4((.5+.5*cos(t+a*.3+vec3(0,2.1,4.2)))*clamp(a*.12,.1,1.2),1.);}'));
+    gl.linkProgram(pr); gl.useProgram(pr);
+    const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
+    const l=gl.getAttribLocation(pr,'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+    const ut=gl.getUniformLocation(pr,'t'), ui=gl.getUniformLocation(pr,'it');
+    let last=performance.now(), st=last, fr=0, win=[];
+    const loop=now=>{
+      if(!S.gpuRun)return;
+      const lv=$('gpu-lvl').value, it=lv==='low'?8:lv==='med'?20:lv==='high'?40:64;
+      gl.viewport(0,0,cv.width,cv.height); gl.uniform1f(ut,(now-st)*.001); gl.uniform1f(ui,it); gl.drawArrays(gl.TRIANGLES,0,6);
+      const dt=now-last; last=now;
+      if(dt>0){win.push(1000/dt);if(win.length>90)win.shift(); if(++fr%6===0){const fps=Math.round(1000/dt), avg=Math.round(win.reduce((a,b)=>a+b,0)/win.length), srt=[...win].sort((a,b)=>a-b); $('gpu-fps').textContent=$('h-gpu-fps').textContent=`${fps} FPS`; $('gpu-avg').textContent=avg; $('gpu-low').textContent=Math.round(srt[Math.floor(srt.length*.05)]); $('gpu-ft').textContent=`${dt.toFixed(1)} ms`;}}
+      gpuId=requestAnimationFrame(loop);
+    };
+    gpuId=requestAnimationFrame(loop);
+  }
+  function stopGpu(){ S.gpuRun=false; cancelAnimationFrame(gpuId); $('btn-gpu-go').textContent='▶ Chạy 3D'; $('btn-gpu-go').classList.replace('btn-dan','btn-pri'); updStress(); }
+
+  /* DISPLAY & TOUCH */
+  let dm=null, ci=0, danim=null;
+  const COLS=['#FF0000','#00FF00','#0000FF','#FFFFFF','#000000','#808080','#00FFFF','#FF00FF','#FFFF00'];
+  function initDisp(){
+    document.querySelectorAll('[data-dm]').forEach(b=>b.onclick=()=>openDisp(b.dataset.dm));
+    $('btn-disp-ex').onclick=exitDisp;
+    $('disp-cv').onclick=()=>{if(dm==='dead'||dm==='bleed'){ci=(ci+1)%COLS.length;drawDisp();}};
+    document.addEventListener('keydown',e=>{if(!dm)return; if(e.key==='Escape')exitDisp(); if([' ','ArrowRight','Enter'].includes(e.key)&&(dm==='dead'||dm==='bleed')){e.preventDefault();ci=(ci+1)%COLS.length;drawDisp();}});
+    document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&dm)exitDisp();});
+  }
+  function openDisp(m){
+    dm=m; ci=m==='bleed'?4:0; const ov=$('disp-ov'), cv=$('disp-cv'); ov.classList.remove('hidden');
+    $('disp-ufo-ctrl').classList.toggle('hidden',m!=='ufo');
+    cv.width=screen.width*(devicePixelRatio||1); cv.height=screen.height*(devicePixelRatio||1);
+    if(ov.requestFullscreen)ov.requestFullscreen().catch(()=>{});
+    if(m==='touch'){ const ctx=cv.getContext('2d'), sx=()=>cv.width/cv.clientWidth, sy=()=>cv.height/cv.clientHeight; let dr=0; const dot=(x,y,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x*sx(),y*sy(),16,0,6.28);ctx.fill();}; cv.ontouchstart=cv.ontouchmove=e=>{if(dm!=='touch')return;e.preventDefault();Array.from(e.touches).forEach((t,i)=>dot(t.clientX,t.clientY,COLS[i%5]));$('disp-ttl').textContent=`Đang chạm: ${e.touches.length} ngón`;}; cv.onmousedown=()=>dr=1; cv.onmouseup=()=>dr=0; cv.onmousemove=e=>{if(dr&&dm==='touch')dot(e.clientX,e.clientY,'#06b6d4');}; }
+    drawDisp();
+  }
+  function exitDisp(){ dm=null; cancelAnimationFrame(danim); $('disp-ov').classList.add('hidden'); if(document.fullscreenElement)document.exitFullscreen().catch(()=>{}); }
+  function drawDisp(){
+    const cv=$('disp-cv'), ctx=cv.getContext('2d'), w=cv.width, h=cv.height; cancelAnimationFrame(danim);
+    if(dm==='dead'||dm==='bleed'){ ctx.fillStyle=COLS[ci]; ctx.fillRect(0,0,w,h); $('disp-ttl').textContent=`Màu: ${COLS[ci]} (${ci+1}/${COLS.length})`; }
+    else if(dm==='grad'){ ['#fff','#f00','#0f0','#00f'].forEach((c,i)=>{const g=ctx.createLinearGradient(0,0,w,0);g.addColorStop(0,'#000');g.addColorStop(1,c);ctx.fillStyle=g;ctx.fillRect(0,i*h/4,w,h/4);}); }
+    else if(dm==='cont'){ ctx.fillStyle='#111';ctx.fillRect(0,0,w,h); for(let i=0;i<16;i++){const v=Math.round(i/15*255);ctx.fillStyle=`rgb(${v},${v},${v})`;ctx.fillRect(w*.1+i*(w*.8/16),h*.25,w*.8/16-4,h*.2);} ctx.fillStyle='#fff';ctx.font='bold 26px sans-serif';ctx.fillText('Kiểm tra độ nét chữ — ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789',w*.1,h*.6); }
+    else if(dm==='ufo'){ let x=0,lt=performance.now(); const lp=now=>{if(dm!=='ufo')return; const dt=(now-lt)/1000;lt=now; x=(x+(+$('ufo-spd').value)*(devicePixelRatio||1)*dt)%(w+150); ctx.fillStyle='#121826';ctx.fillRect(0,0,w,h); ['#06b6d4','#10b981','#f59e0b'].forEach((c,r)=>{ctx.fillStyle=c;ctx.fillRect(x-90,h*(.3+r*.2)-20,85,40);}); danim=requestAnimationFrame(lp);}; danim=requestAnimationFrame(lp); }
+    else if(dm==='touch'){ ctx.fillStyle='#070b14';ctx.fillRect(0,0,w,h); $('disp-ttl').textContent='Vẽ bằng ngón tay hoặc chuột'; }
+  }
+
+  /* BÀN PHÍM: ĐẦY ĐỦ 104 PHÍM + BẮT PHÍM SỐ & NUMPAD CHUẨN KỂ CẢ TẮT NUMLOCK / BẬT UNIKEY */
+  const KR1=[
+    [{c:'Escape',l:'Esc'},{g:1},{c:'F1',l:'F1'},{c:'F2',l:'F2'},{c:'F3',l:'F3'},{c:'F4',l:'F4'},{g:1},{c:'F5',l:'F5'},{c:'F6',l:'F6'},{c:'F7',l:'F7'},{c:'F8',l:'F8'},{g:1},{c:'F9',l:'F9'},{c:'F10',l:'F10'},{c:'F11',l:'F11'},{c:'F12',l:'F12'}],
+    [{c:'Backquote',l:'`'},{c:'Digit1',l:'1'},{c:'Digit2',l:'2'},{c:'Digit3',l:'3'},{c:'Digit4',l:'4'},{c:'Digit5',l:'5'},{c:'Digit6',l:'6'},{c:'Digit7',l:'7'},{c:'Digit8',l:'8'},{c:'Digit9',l:'9'},{c:'Digit0',l:'0'},{c:'Minus',l:'-'},{c:'Equal',l:'='},{c:'Backspace',l:'Back',w:'k-200'}],
+    [{c:'Tab',l:'Tab',w:'k-150'},{c:'KeyQ',l:'Q'},{c:'KeyW',l:'W'},{c:'KeyE',l:'E'},{c:'KeyR',l:'R'},{c:'KeyT',l:'T'},{c:'KeyY',l:'Y'},{c:'KeyU',l:'U'},{c:'KeyI',l:'I'},{c:'KeyO',l:'O'},{c:'KeyP',l:'P'},{c:'BracketLeft',l:'['},{c:'BracketRight',l:']'},{c:'Backslash',l:'\\',w:'k-150'}],
+    [{c:'CapsLock',l:'Caps',w:'k-175'},{c:'KeyA',l:'A'},{c:'KeyS',l:'S'},{c:'KeyD',l:'D'},{c:'KeyF',l:'F'},{c:'KeyG',l:'G'},{c:'KeyH',l:'H'},{c:'KeyJ',l:'J'},{c:'KeyK',l:'K'},{c:'KeyL',l:'L'},{c:'Semicolon',l:';'},{c:'Quote',l:"'"},{c:'Enter',l:'Enter',w:'k-225'}],
+    [{c:'ShiftLeft',l:'L-Shift',w:'k-225'},{c:'KeyZ',l:'Z'},{c:'KeyX',l:'X'},{c:'KeyC',l:'C'},{c:'KeyV',l:'V'},{c:'KeyB',l:'B'},{c:'KeyN',l:'N'},{c:'KeyM',l:'M'},{c:'Comma',l:','},{c:'Period',l:'.'},{c:'Slash',l:'/'},{c:'ShiftRight',l:'R-Shift',w:'k-275'}],
+    [{c:'ControlLeft',l:'Ctrl',w:'k-125'},{c:'MetaLeft',l:'Win',w:'k-125'},{c:'AltLeft',l:'Alt',w:'k-125'},{c:'Space',l:'Space',w:'k-sp'},{c:'AltRight',l:'Alt',w:'k-125'},{c:'MetaRight',l:'Fn',w:'k-125'},{c:'ContextMenu',l:'Menu',w:'k-125'},{c:'ControlRight',l:'Ctrl',w:'k-125'}]
+  ];
+  const KRN=[
+    [{c:'PrintScreen',l:'Prt'},{c:'ScrollLock',l:'Scr'},{c:'Pause',l:'Pau'}],
+    [{c:'Insert',l:'Ins'},{c:'Home',l:'Hom'},{c:'PageUp',l:'PgU'}],
+    [{c:'Delete',l:'Del'},{c:'End',l:'End'},{c:'PageDown',l:'PgD'}],
+    [{e:1}],[{e:1},{c:'ArrowUp',l:'↑'},{e:1}],[{c:'ArrowLeft',l:'←'},{c:'ArrowDown',l:'↓'},{c:'ArrowRight',l:'→'}]
+  ];
+  const KRNUM=[
+    [{e:1},{e:1},{e:1},{e:1}],
+    [{c:'NumLock',l:'Num'},{c:'NumpadDivide',l:'/'},{c:'NumpadMultiply',l:'*'},{c:'NumpadSubtract',l:'-'}],
+    [{c:'Numpad7',l:'7'},{c:'Numpad8',l:'8'},{c:'Numpad9',l:'9'},{c:'NumpadAdd',l:'+',w:'k-tall'}],
+    [{c:'Numpad4',l:'4'},{c:'Numpad5',l:'5'},{c:'Numpad6',l:'6'}],
+    [{c:'Numpad1',l:'1'},{c:'Numpad2',l:'2'},{c:'Numpad3',l:'3'},{c:'NumpadEnter',l:'Ent',w:'k-tall'}],
+    [{c:'Numpad0',l:'0',w:'k-wide2'},{c:'NumpadDecimal',l:'.'}]
+  ];
+
+  function resolveKeyCode(e) {
+    let c = e.code || '';
+    if (c === 'NumpadComma') c = 'NumpadDecimal';
+    if (c && document.querySelector(`.k[data-c="${CSS.escape(c)}"]`)) return c;
+
+    const kc = e.keyCode || e.which;
+    const isNumLoc = (e.location === 3);
+    if (kc >= 96 && kc <= 105) return `Numpad${kc - 96}`;
+    if (kc === 106) return 'NumpadMultiply';
+    if (kc === 107) return 'NumpadAdd';
+    if (kc === 109) return 'NumpadSubtract';
+    if (kc === 110) return 'NumpadDecimal';
+    if (kc === 111) return 'NumpadDivide';
+    if (kc === 144) return 'NumLock';
+    if (kc === 13 && isNumLoc) return 'NumpadEnter';
+
+    if (isNumLoc) {
+      const offMap = { 45:'Numpad0', 35:'Numpad1', 40:'Numpad2', 34:'Numpad3', 37:'Numpad4', 12:'Numpad5', 39:'Numpad6', 36:'Numpad7', 38:'Numpad8', 33:'Numpad9', 46:'NumpadDecimal' };
+      if (offMap[kc]) return offMap[kc];
+    }
+    if (kc >= 48 && kc <= 57) return `Digit${kc - 48}`;
+    if (/^[0-9]$/.test(e.key)) return isNumLoc ? `Numpad${e.key}` : `Digit${e.key}`;
+    return c || e.key;
+  }
+
+  function initKb(){
+    const mk=rs=>rs.map(r=>`<div class="kb-row">${r.map(k=>k.g?'<div class="k-gap"></div>':k.e?'<div class="k" style="visibility:hidden"></div>':`<div class="k ${k.w||''}" data-c="${k.c}">${k.l}</div>`).join('')}</div>`).join('');
+    const mkNum=rs=>`<div class="kb-num-grid">${rs.flat().map(k=>k.e?'<div class="k" style="visibility:hidden"></div>':`<div class="k ${k.w||''}" data-c="${k.c}">${k.l}</div>`).join('')}</div>`;
+    $('kb-stage').innerHTML=`<div class="kb-wrap"><div class="kb-blk">${mk(KR1)}</div><div class="kb-blk">${mk(KRN)}</div><div class="kb-blk kb-num">${mkNum(KRNUM)}</div></div>`;
+
+    const totalKeys = document.querySelectorAll('.k[data-c]').length;
+    $('kb-cnt').textContent = `0 / ${totalKeys}`;
+    const act=new Set(), tst=new Set(), lup={}; let mx=0, ch=0;
+
+    const updLeds = e => {
+      if(!e?.getModifierState) return;
+      $('led-num').classList.toggle('on', e.getModifierState('NumLock'));
+      $('led-caps').classList.toggle('on', e.getModifierState('CapsLock'));
+      $('led-scr').classList.toggle('on', e.getModifierState('ScrollLock'));
+    };
+
+    $('btn-kb-tkl').onclick=()=>document.querySelector('.kb-wrap').classList.toggle('tkl');
+    $('btn-kb-rst').onclick=()=>{act.clear();tst.clear();mx=0;ch=0;document.querySelectorAll('.k').forEach(k=>k.classList.remove('active','tested','chatter'));$('kb-cnt').textContent=`0 / ${totalKeys}`;$('kb-now').textContent='0';$('kb-max').textContent='0';$('kb-chat').textContent='0 lỗi';$('kb-chat').className='text-good';$('kb-big-key').textContent='Chưa bấm phím nào';$('kb-loc-txt').textContent='';$('kb-log').textContent='Đã reset.';};
+
+    window.addEventListener('keydown',e=>{
+      if(S.tab!=='keyboard'||dm||['INPUT','TEXTAREA'].includes(document.activeElement.tagName))return;
+      if($('kb-blk').checked)e.preventDefault();
+      updLeds(e);
+      const c = resolveKeyCode(e);
+      const el = document.querySelector(`.k[data-c="${CSS.escape(c)}"]`);
+      const locName = ['Phím chuẩn','Bên Trái','Bên Phải','Bàn phím số (Numpad)'][e.location] || '';
+
+      if(!e.repeat){
+        const now=performance.now(), gap=lup[c]?(now-lup[c]):null;
+        $('kb-big-key').textContent = `${c} (e.key: "${e.key===' '?'Space':e.key}")`;
+        $('kb-loc-txt').textContent = `• ${locName} • keyCode: ${e.keyCode}`;
+        if(gap&&gap<35){ch++;if(el)el.classList.add('chatter');$('kb-chat').textContent=`${ch} lỗi`;$('kb-chat').className='text-bad';$('kb-log').innerHTML=`<div class="text-bad">⚠ CHATTER: ${c} (${gap.toFixed(1)}ms)</div>`+$('kb-log').innerHTML;}
+        else $('kb-log').innerHTML=`<div>✓ ${c} | key="${esc(e.key)}" | ${locName} ${gap?`(${gap.toFixed(0)}ms)`:''}</div>`+$('kb-log').innerHTML.slice(0,1500);
+      }
+      act.add(c); tst.add(c); if(act.size>mx)mx=act.size;
+      if(el) el.classList.add('active','tested');
+      $('kb-now').textContent=act.size; $('kb-max').textContent=mx; $('kb-cnt').textContent=`${tst.size} / ${totalKeys}`;
+    });
+
+    window.addEventListener('keyup',e=>{
+      if(S.tab!=='keyboard')return;
+      updLeds(e);
+      const c = resolveKeyCode(e);
+      act.delete(c); lup[c]=performance.now();
+      const el = document.querySelector(`.k[data-c="${CSS.escape(c)}"]`);
+      if(el) el.classList.remove('active');
+      $('kb-now').textContent=act.size;
+    });
+  }
+
+  /* MOUSE */
+  function initMouse(){
+    const z=$('m-zone'), p=$('m-pad'), cv=$('m-cv'), ctx=cv.getContext('2d');
+    const cnt={0:0,1:0,2:0,3:0,4:0}, lt={}; let su=0,sd=0,dbl=0,et=[],pk=0,lx=null,ly=null;
+    z.oncontextmenu=e=>e.preventDefault();
+    z.onmousedown=e=>{e.preventDefault();const b=e.button,el=$(`mb-${b}`);if(el)el.classList.add('pressed','tested');if(cnt[b]!==undefined)$(`mc-${b}`).textContent=++cnt[b];const now=performance.now();if(lt[b]){const g=now-lt[b];$('m-gap').textContent=`${g.toFixed(1)} ms`;if(g<80){$('m-dbl').textContent=++dbl;$('m-dbl').className='text-bad';}}lt[b]=now;};
+    window.addEventListener('mouseup',e=>{const el=$(`mb-${e.button}`);if(el)el.classList.remove('pressed');});
+    z.addEventListener('wheel',e=>{e.preventDefault();if(e.deltaY<0)su++;else sd++;$('m-scr').textContent=`↑${su} | ↓${sd}`;$('mb-1').classList.add('tested');},{passive:false});
+    p.onpointermove=e=>{
+      const r=cv.getBoundingClientRect(), pts=e.getCoalescedEvents?e.getCoalescedEvents():[e], now=performance.now();
+      pts.forEach(pt=>{et.push(pt.timeStamp||now);const x=(pt.clientX-r.left)*(cv.width/r.width),y=(pt.clientY-r.top)*(cv.height/r.height);if(lx!=null){ctx.strokeStyle='#06b6d4';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(x,y);ctx.stroke();}lx=x;ly=y;});
+      $('m-xy').textContent=`${Math.round(e.clientX)}, ${Math.round(e.clientY)}`; et=et.filter(t=>now-t<=500);
+      if(et.length>4){const hz=Math.round((et.length-1)/Math.max(10,et[et.length-1]-et[0])*1000);if(hz>pk&&hz<9000)pk=hz;$('m-hz').textContent=`${hz} Hz`;$('m-pk').textContent=`${pk} Hz`;}
+    };
+    p.onpointerleave=()=>{lx=ly=null;};
+    $('btn-m-rst').onclick=()=>{Object.keys(cnt).forEach(k=>{cnt[k]=0;$(`mc-${k}`).textContent='0';});su=sd=dbl=pk=0;$('m-scr').textContent='↑0 | ↓0';$('m-dbl').textContent='0';$('m-hz').textContent='0 Hz';$('m-pk').textContent='0 Hz';document.querySelectorAll('.m-btn').forEach(x=>x.classList.remove('tested','pressed'));ctx.clearRect(0,0,cv.width,cv.height);};
+  }
+
+  /* SOUND */
+  function initSound(){
+    const ref=async()=>{try{const ds=await navigator.mediaDevices.enumerateDevices(),o=ds.filter(d=>d.kind==='audiooutput'),i=ds.filter(d=>d.kind==='audioinput');if(o.length)$('sp-out').innerHTML=o.map((d,k)=>`<option value="${esc(d.deviceId)}">${esc(d.label||'Loa #'+(k+1))}</option>`).join('');if(i.length)$('mic-in').innerHTML=i.map((d,k)=>`<option value="${esc(d.deviceId)}">${esc(d.label||'Mic #'+(k+1))}</option>`).join('');}catch{}};
+    ref();
+    const ctxOk=()=>{if(!S.actx)S.actx=new(AudioContext||webkitAudioContext)();if(S.actx.state==='suspended')S.actx.resume();const id=$('sp-out').value;if(id&&S.actx.setSinkId)S.actx.setSinkId(id).catch(()=>{});return S.actx;};
+    const stopSp=()=>{S.oscs.forEach(o=>{try{o.stop();o.disconnect();}catch{}});S.oscs=[];$('btn-sp-st').classList.add('hidden');};
+    const tone=pan=>{stopSp();const c=ctxOk(),o=c.createOscillator(),g=c.createGain(),p=c.createStereoPanner();o.frequency.value=+$('sp-fq-s').value;g.gain.value=+$('sp-vl-s').value/200;p.pan.value=pan;o.connect(g).connect(p).connect(c.destination);o.start();S.oscs.push(o);$('btn-sp-st').classList.remove('hidden');};
+    $('sp-fq-s').oninput=()=>{$('sp-fq').textContent=`${$('sp-fq-s').value} Hz`;S.oscs.forEach(o=>{if(o.frequency)o.frequency.value=+$('sp-fq-s').value;});};
+    $('sp-vl-s').oninput=()=>$('sp-vl').textContent=`${$('sp-vl-s').value}%`;
+    $('btn-sp-l').onclick=()=>tone(-1); $('btn-sp-b').onclick=()=>tone(0); $('btn-sp-r').onclick=()=>tone(1); $('btn-sp-st').onclick=stopSp;
+    $('btn-sp-sw').onclick=()=>{stopSp();const c=ctxOk(),o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(20,c.currentTime);o.frequency.exponentialRampToValueAtTime(20000,c.currentTime+7);g.gain.value=+$('sp-vl-s').value/200;o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+7);S.oscs.push(o);$('btn-sp-st').classList.remove('hidden');};
+    $('btn-sp-ns').onclick=()=>{stopSp();const c=ctxOk(),b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource(),g=c.createGain();s.buffer=b;s.loop=true;g.gain.value=+$('sp-vl-s').value/300;s.connect(g).connect(c.destination);s.start();S.oscs.push(s);$('btn-sp-st').classList.remove('hidden');};
+
+    let maid=null;
+    const stopMic=()=>{cancelAnimationFrame(maid);if(S.mic){S.mic.getTracks().forEach(t=>t.stop());S.mic=null;}$('btn-mic-go').classList.remove('hidden');$('btn-mic-rec').classList.add('hidden');$('btn-mic-st').classList.add('hidden');};
+    $('btn-mic-st').onclick=stopMic;
+    $('btn-mic-go').onclick=async()=>{
+      stopMic();
+      try{
+        const id=$('mic-in').value; S.mic=await navigator.mediaDevices.getUserMedia({audio:id?{deviceId:{exact:id}}:true}); await ref();
+        const c=ctxOk(),src=c.createMediaStreamSource(S.mic),an=c.createAnalyser();an.fftSize=1024;src.connect(an);
+        $('btn-mic-go').classList.add('hidden');$('btn-mic-rec').classList.remove('hidden');$('btn-mic-st').classList.remove('hidden');
+        const td=new Uint8Array(an.fftSize), fd=new Uint8Array(an.frequencyBinCount), cv=$('mic-cv'), c2=cv.getContext('2d');
+        const draw=()=>{if(!S.mic)return;an.getByteTimeDomainData(td);an.getByteFrequencyData(fd);let sq=0;for(let i=0;i<td.length;i++){const v=(td[i]-128)/128;sq+=v*v;}const db=Math.max(-60,20*Math.log10(Math.sqrt(sq/td.length)||.0001));$('mic-db').textContent=`${db.toFixed(1)} dB`;$('mic-bar').style.width=`${(db+60)/60*100}%`;c2.fillStyle='#070b13';c2.fillRect(0,0,cv.width,cv.height);for(let i=0;i<48;i++){const bh=fd[i*4]/255*cv.height*.85;c2.fillStyle='rgba(6,182,212,.45)';c2.fillRect(i*(cv.width/48)+1,cv.height-bh,cv.width/48-2,bh);}c2.strokeStyle='#10b981';c2.beginPath();for(let i=0;i<td.length;i++){const x=i/td.length*cv.width,y=td[i]/255*cv.height;i?c2.lineTo(x,y):c2.moveTo(x,y);}c2.stroke();maid=requestAnimationFrame(draw);};draw();
+      }catch(e){alert('Lỗi Micro: '+e.message);}
+    };
+    $('btn-mic-rec').onclick=()=>{if(!S.mic)return;const ch=[],rec=new MediaRecorder(S.mic);rec.ondataavailable=e=>ch.push(e.data);rec.onstop=()=>{$('mic-play').src=URL.createObjectURL(new Blob(ch));$('mic-play').classList.remove('hidden');$('btn-mic-rec').textContent='● Ghi âm 5s & Nghe lại';};rec.start();$('btn-mic-rec').textContent='⏺ Đang ghi 5s...';setTimeout(()=>{if(rec.state==='recording')rec.stop();},5000);};
+  }
+
+  /* WEBCAM */
+  function initCam(){
+    const ref=()=>navigator.mediaDevices?.enumerateDevices?.().then(ds=>{$('cam-sel').innerHTML=ds.filter(d=>d.kind==='videoinput').map((c,i)=>`<option value="${esc(c.deviceId)}">${esc(c.label||'Camera #'+(i+1))}</option>`).join('')||'<option value="">Mặc định</option>';}).catch(()=>{});
+    ref();
+    const stop=()=>{if(S.cam){S.cam.getTracks().forEach(t=>t.stop());S.cam=null;}$('cam-vid').srcObject=null;$('cam-ph').classList.remove('hidden');$('btn-cam-go').classList.remove('hidden');$('btn-cam-st').classList.add('hidden');$('btn-cam-sn').classList.add('hidden');};
+    $('btn-cam-st').onclick=stop;
+    $('cam-mir').onchange=()=>$('cam-vid').classList.toggle('mir',$('cam-mir').checked);
+    $('cam-grd').onchange=()=>$('cam-grid').classList.toggle('hidden',!$('cam-grd').checked);
+    $('btn-cam-go').onclick=async()=>{
+      stop(); const r=+$('cam-res').value, w=r===1080?1920:r===720?1280:640, h=r===1080?1080:r===720?720:480, id=$('cam-sel').value;
+      try{
+        S.cam=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:w},height:{ideal:h},...(id?{deviceId:{exact:id}}:{})}}); await ref();
+        const v=$('cam-vid'); v.srcObject=S.cam; v.classList.toggle('mir',$('cam-mir').checked);
+        $('cam-ph').classList.add('hidden');$('btn-cam-go').classList.add('hidden');$('btn-cam-st').classList.remove('hidden');$('btn-cam-sn').classList.remove('hidden');
+        const tr=S.cam.getVideoTracks()[0]; v.onloadedmetadata=()=>{$('cam-kv').innerHTML=kv([['Thiết bị',tr.label],['Độ phân giải',`${v.videoWidth}×${v.videoHeight}`],['FPS',tr.getSettings().frameRate||'--']]);};
+      }catch(e){alert('Lỗi Webcam: '+e.message);}
+    };
+    $('btn-cam-sn').onclick=()=>{const v=$('cam-vid'),cv=$('cam-sn-cv'),ctx=cv.getContext('2d');cv.width=v.videoWidth;cv.height=v.videoHeight;if($('cam-mir').checked){ctx.translate(cv.width,0);ctx.scale(-1,1);}ctx.drawImage(v,0,0);$('cam-dl').href=cv.toDataURL();$('cam-sn-box').classList.remove('hidden');};
+  }
+
+  /* BATTERY */
+  function renderBat(){
+    const wb=S.bat;
+    if(!wb){$('bat-pct').textContent='AC';$('bat-fill').style.width='100%';$('bat-ttl').textContent='Nguồn AC / Không hỗ trợ đọc Pin';$('bat-sub').textContent='Máy bàn không có pin hoặc trình duyệt (Firefox) không mở API Pin.';$('bat-kv').innerHTML=kv([['Trạng thái','Nguồn điện trực tiếp / N/A']]);return;}
+    const pct=Math.round(wb.level*100);
+    $('bat-pct').textContent=`${pct}%`;$('bat-fill').style.width=`${pct}%`;
+    $('bat-ttl').textContent=wb.charging?'⚡ Đang cắm sạc':'🔋 Đang dùng Pin';
+    $('bat-sub').textContent=!wb.charging&&isFinite(wb.dischargingTime)?`Ước tính còn ~${Math.floor(wb.dischargingTime/3600)}h ${Math.floor((wb.dischargingTime%3600)/60)}m`:'Theo dõi mức pin';
+    $('bat-kv').innerHTML=kv([['Mức pin',`${pct}%`],['Trạng thái sạc',wb.charging?'Đang sạc':'Đang xả']]);
+    drawChart($('bat-cv'),[{d:S.hist.bat,c:'#10b981'}],100);
+  }
+
+  /* NETWORK & GAMEPAD */
+  function initPeriph(){
+    $('gp-btns').innerHTML=Array.from({length:16},(_,i)=>`<div class="gp-b" id="gpb-${i}">B${i}</div>`).join('');
+    const rad=(cv,x,y)=>{const c=cv.getContext('2d'),w=cv.width,cx=w/2,r=w*.42;c.clearRect(0,0,w,w);c.strokeStyle='#33476b';c.beginPath();c.arc(cx,cx,r,0,6.28);c.stroke();c.fillStyle=(Math.abs(x)>.08||Math.abs(y)>.08)?'#06b6d4':'#10b981';c.beginPath();c.arc(cx+x*r,cx+y*r,6,0,6.28);c.fill();};
+    const gpLoop=()=>{if(S.tab==='peripherals'&&navigator.getGamepads){const gp=Array.from(navigator.getGamepads()||[]).find(Boolean);if(gp){$('gp-tag').textContent=gp.id.slice(0,26);gp.buttons.forEach((b,i)=>{const e=$(`gpb-${i}`);if(e)e.classList.toggle('active',b.pressed);});rad($('gp-l'),gp.axes[0]||0,gp.axes[1]||0);rad($('gp-r'),gp.axes[2]||0,gp.axes[3]||0);$('gp-lv').textContent=`L: ${(gp.axes[0]||0).toFixed(2)},${(gp.axes[1]||0).toFixed(2)}`;$('gp-rv').textContent=`R: ${(gp.axes[2]||0).toFixed(2)},${(gp.axes[3]||0).toFixed(2)}`;}}requestAnimationFrame(gpLoop);};requestAnimationFrame(gpLoop);
+    $('btn-net-go').onclick=async()=>{
+      $('net-pg').textContent='Đang đo...'; const ps=[];
+      for(let i=0;i<5;i++){const t=performance.now();try{await fetch('https://www.cloudflare.com/cdn-cgi/trace',{mode:'no-cors',cache:'no-store'});ps.push(performance.now()-t);}catch{}}
+      if(ps.length){$('net-pg').textContent=`${(ps.reduce((a,b)=>a+b)/ps.length).toFixed(1)} ms`;$('net-jt').textContent=`${(Math.max(...ps)-Math.min(...ps)).toFixed(1)} ms`;} else $('net-pg').textContent='Offline';
+      try{const t=performance.now(),b=await(await fetch('https://speed.cloudflare.com/__down?bytes=5000000',{cache:'no-store'})).arrayBuffer();$('net-dl').textContent=`${(b.byteLength*8/((performance.now()-t)/1000)/1e6).toFixed(1)} Mbps`;}catch{$('net-dl').textContent=navigator.connection?.downlink?`~${navigator.connection.downlink} Mbps`:'Offline';}
+    };
+    $('btn-bt').onclick=async()=>{try{const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true});$('usb-log').textContent='✓ Bluetooth: '+(d.name||d.id);}catch(e){$('usb-log').textContent='BT: '+e.message;}};
+    $('btn-usb').onclick=async()=>{try{const d=await navigator.usb.requestDevice({filters:[]});$('usb-log').textContent='✓ USB: '+(d.productName||d.vendorId);}catch(e){$('usb-log').textContent='USB: '+e.message;}};
+  }
+  function renderPeriphData(){
+    $('net-on').textContent=navigator.onLine?'Online ✓':'Offline ✕';
+    $('net-kv').innerHTML=kv([['Loại mạng',navigator.connection?.effectiveType||'--'],['Băng thông ước lượng',navigator.connection?.downlink?`${navigator.connection.downlink} Mbps`:'--']]);
+  }
+
+  /* REPORT & CHART */
+  function initRep(){
+    $('btn-rep-prt').onclick=()=>{renderRep();window.print();};
+    $('btn-rep-json').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({date:new Date(),tech:$('rep-tech').value,note:$('rep-note').value,status:S.st,browser:S.b},null,2)],{type:'application/json'}));a.download='PC-Lab-Report.json';a.click();};
+  }
+  function renderRep(){
+    $('rep-dt').textContent=new Date().toLocaleString('vi-VN');
+    const mp={untested:'Chưa test',pass:'✓ ĐẠT',warn:'! CẢNH BÁO',fail:'✕ LỖI'};
+    $('rep-tbl').innerHTML=`<table class="tbl"><thead><tr><th>Phần cứng</th><th>Kết quả</th></tr></thead><tbody>${Object.keys(S.st).map(k=>`<tr><td>${TITLES[k]}</td><td><span class="badge ${S.st[k]}">${mp[S.st[k]]}</span></td></tr>`).join('')}</tbody></table>`;
+    $('rep-specs').innerHTML=kv([['Loại máy',devType()],['CPU Luồng',`${S.b.th} Luồng (${S.b.arch})`],['GPU',S.b.gpu],['Màn hình',`${Math.round(S.b.w*S.b.dpr)}×${Math.round(S.b.h*S.b.dpr)} @ ${S.liveHz.toFixed(0)} Hz`]]);
+  }
+  function drawChart(cv,series,ymax){
+    if(!cv)return; const ctx=cv.getContext('2d'),w=cv.width=cv.clientWidth||500,h=cv.height;
+    ctx.fillStyle='#070b13';ctx.fillRect(0,0,w,h); ctx.strokeStyle='rgba(255,255,255,.06)';ctx.fillStyle='#64748b';ctx.font='10px monospace';
+    for(let i=0;i<=4;i++){const y=10+(h-20)*(i/4);ctx.beginPath();ctx.moveTo(28,y);ctx.lineTo(w-8,y);ctx.stroke();ctx.fillText(Math.round(ymax*(1-i/4)),2,y+3);}
+    series.forEach(s=>{if(!s.d||s.d.length<2)return;ctx.strokeStyle=s.c;ctx.lineWidth=2;ctx.beginPath();let on=0;s.d.forEach((v,i)=>{if(v==null)return;const x=28+(i/Math.max(1,s.d.length-1))*(w-36),y=10+(1-Math.min(ymax,Math.max(0,v))/ymax)*(h-20);on?ctx.lineTo(x,y):ctx.moveTo(x,y);on=1;});ctx.stroke();});
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>
